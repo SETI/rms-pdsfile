@@ -45,11 +45,16 @@ Pds4File.os_listdir = classmethod(
     lambda cls, abspath: (listed.append(abspath), _os_listdir(cls, abspath))[1])
 
 Pds4File.preload(root)
+Pds4File.os_listdir = classmethod(_os_listdir)
 
 boundary = {}
 version = {}
+all_versions = {}
 for logical_path in sys.argv[2:]:
     pdsf = Pds4File.from_logical_path(logical_path)
+    if pdsf.bundlename:
+        all_versions[logical_path] = {rank: item.logical_path
+                                     for rank, item in pdsf.all_versions().items()}
     boundary[logical_path] = {'interior': pdsf.interior,
                               'is_bundleset': pdsf.is_bundleset,
                               'is_bundleset_dir': pdsf.is_bundleset_dir,
@@ -79,6 +84,7 @@ print(json.dumps({
     'listed': sorted({p[len(root):].strip('/') for p in listed}),
     'boundary': boundary,
     'version': version,
+    'all_versions': all_versions,
     'ranks': ranks.get('cassini_iss_saturn'),
     'vols': {rank: path[len(root):].strip('/')
              for rank, path in vols.get('cassini_iss_saturn', {}).items()},
@@ -96,9 +102,15 @@ TREE_DIRS = [
     'bundles/cassini_iss/cassini_iss_cruise/data_raw/130xxxxxxx',
     'bundles/cassini_iss/cassini_iss_saturn/data_raw/130xxxxxxx',
     'bundles/cassini_iss/cassini_iss_saturn_v1.0/data_raw/130xxxxxxx',
+    'bundles/cassini_iss/cassini_iss_saturn_v1.0_backup',
     'bundles/cassini_iss/superseded/cassini_iss_cruise_v1.0/data_raw/130xxxxxxx',
 ]
-TREE_FILES = ['bundles/cassini_iss/AAREADME.txt']
+TREE_FILES = ['bundles/cassini_iss/AAREADME.txt',
+              'bundles/cassini_iss/cassini_iss_saturn/bundle.xml',
+              'bundles/cassini_iss/cassini_iss_saturn_v1.0/bundle.xml',
+              'bundles/cassini_iss/cassini_iss_saturn/current_only.txt',
+              'bundles/cassini_iss/cassini_iss_saturn_v1.0/old_only.txt',
+              'bundles/cassini_iss/cassini_iss_saturn_v1.0_backup/old_only.txt']
 
 PROBED_PATHS = [
     'bundles',
@@ -108,7 +120,12 @@ PROBED_PATHS = [
     'bundles/cassini_iss/cassini_iss_cruise/data_raw',
     'bundles/cassini_iss/cassini_iss_saturn',
     'bundles/cassini_iss/cassini_iss_saturn_v1.0',
+    'bundles/cassini_iss/cassini_iss_saturn/data_raw',
     'bundles/cassini_iss/cassini_iss_saturn_v1.0/data_raw',
+    'bundles/cassini_iss/cassini_iss_saturn_v1.0/bundle.xml',
+    'bundles/cassini_iss/cassini_iss_saturn/bundle.xml',
+    'bundles/cassini_iss/cassini_iss_saturn/current_only.txt',
+    'bundles/cassini_iss/cassini_iss_saturn_v1.0/old_only.txt',
     'bundles/cassini_iss/superseded',
     'bundles/cassini_iss/superseded/cassini_iss_cruise_v1.0',
 ]
@@ -264,5 +281,24 @@ class TestBundleVersion:
             'cassini_iss_saturn': 'bundles/cassini_iss/cassini_iss_saturn',
             'cassini_iss_saturn_v1.0': 'bundles/cassini_iss/cassini_iss_saturn_v1.0',
         }
+
+    @pytest.mark.parametrize('tail', ['', '/bundle.xml', '/data_raw'])
+    def test_all_versions_keeps_the_path_inside_the_bundle(self, probe, tail):
+        current = 'bundles/cassini_iss/cassini_iss_saturn'
+        older = current + '_v1.0'
+        expected = {'999999': current + tail, '10000': older + tail}
+        assert probe['all_versions'][older + tail] == expected
+        assert probe['all_versions'][current + tail] == expected
+
+    @pytest.mark.parametrize('path', [
+        'bundles/cassini_iss/cassini_iss_saturn/current_only.txt',
+        'bundles/cassini_iss/cassini_iss_cruise',
+    ])
+    def test_all_versions_excludes_missing_files_and_unranked_copies(self, probe, path):
+        assert probe['all_versions'][path] == {'999999': path}
+
+    def test_version_like_backup_is_not_the_current_version(self, probe):
+        path = 'bundles/cassini_iss/cassini_iss_saturn_v1.0/old_only.txt'
+        assert probe['all_versions'][path] == {'10000': path}
 
 ##########################################################################################

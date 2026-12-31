@@ -27,10 +27,10 @@ not behave alike. Measured over the six dataset modules:
   five modules that set them, and ``PRODUCT_LBL_BASENAME_WO_EXT`` in the two.
 
 Most of these tables are the PDS3 defaults, copied. Of the 27 top-level assignments
-here, 20 are byte-identical to `pds3file/rules/__init__.py`'s, four differ
-(``__all__``, ``ASSOCIATIONS``, ``DESCRIPTION_AND_ICON`` and ``OPUS_TYPE``) and three
-have no PDS3 counterpart (``PRODUCT_LBL_BASENAME_WO_EXT``, ``ARCHIVE_PATHS`` and
-``ARCHIVE_DIRS``). The module's header comment says "all", which is one claim
+here, 19 are byte-identical to `pds3file/rules/__init__.py`'s, five differ
+(``__all__``, ``ASSOCIATIONS``, ``DESCRIPTION_AND_ICON``, ``OPUS_TYPE`` and
+``VERSIONS``) and three have no PDS3 counterpart (``PRODUCT_LBL_BASENAME_WO_EXT``,
+``ARCHIVE_PATHS`` and ``ARCHIVE_DIRS``). The header comment says "all", one claim
 stronger than the code supports.
 
 Three of the copied tables cannot match a PDS4 path at all:
@@ -40,11 +40,9 @@ copied and empty, so they answer for nothing: ``CROSS_PDS3_PDS4_PRODUCTS``,
 ``OPUS_ID``, ``OPUS_ID_TO_PRIMARY_LOGICAL_PATH`` and ``OPUS_ID_TO_SUBCLASS`` hold no
 entries, and ``DATA_SET_ID`` is a null translator.
 
-Two of the copies do answer for PDS4 paths, through their least specific rules rather
-than through anything written for a bundle: ``VERSIONS`` answers at the category
-level through ``([a-z-]+)``, and ``INFO_FILE_BASENAMES`` matches the ``readme.txt``
-that sits in every bundle. ``DESCRIPTION_AND_ICON`` is not one of the copies -- it is
-one of the four tables that differ -- and it answers through its closing catch-alls:
+One copy that does answer for PDS4 paths is ``INFO_FILE_BASENAMES``, which matches
+the ``readme.txt`` that sits in every bundle. ``DESCRIPTION_AND_ICON`` is one of
+the five tables that differ, and it answers through its closing catch-alls:
 a ``.tab`` file is an "ASCII table" from the extension block, and a path whose last
 component carries no dot is a "Directory" from the block after it. A bundle or bundle
 set never reaches the table at all, because ``PdsFile.description`` reads the
@@ -68,8 +66,8 @@ The tables:
   key is "volumes"; the other keys, "previews", "calibrated", "diagrams", "metadata"
   and "documents", are the same. "previews", "calibrated" and "diagrams" are null
   translators that a dataset module replaces.
-* ``VERSIONS`` -- the paths of every version of a product, found by making the
-  version suffix on the bundle set name a wildcard.
+* ``VERSIONS`` -- the paths of a product in the current and numbered versions of
+  its bundle, keeping the bundle set and the path within the bundle fixed.
 * ``VIEWABLES`` -- the viewable sets a product offers. Its one entry, "default", is
   a null translator.
 * ``VIEWABLE_TOOLTIPS`` -- the tooltip for each viewable set. Its one entry is the
@@ -434,19 +432,13 @@ ASSOCIATIONS = {
 
 VERSIONS = translator.TranslatorByRegex([
 
-    # Match any file with the same path , ignoring for the version number suffix on the volset ID
-    (r'([a-z-]+/[A-Z][A-Z0-9x]{1,5}_[0-9x]{4})(|_[\w\.]+)(|/.*)', 0, r'\1*\3'),
-    (r'(checksums-archives)-([a-z]+)/([A-Z][A-Z0-9x]{1,5}_[0-9x]{4})(|_[\w\.]+)_\2(_md5\.txt|\.tar\.gz)', 0, r'\1-\2/\3*_\2\5'),
-    (r'(checksums-archives-volumes/[A-Z][A-Z0-9x]{1,5}_[0-9x]{4})(|_[\w\.]+)(_md5\.txt|\.tar\.gz)', 0, r'\1*\3'),
+    # A versioned bundle sits beside the current one, a level below the bundle set.
+    # Keep the path within it intact, including any version-like text in the filename.
+    (r'((?:bundles|previews|metadata|diagrams)/[^/]+/[^/]+?)'
+     r'(?:_v[0-9]+(?:\.[0-9]+){0,2})?(/.*|)', 0, [r'\1\2', r'\1_v[0-9]*\2']),
 
     # For category-level directories
     (r'([a-z-]+)', 0, r'\1'),
-
-    # Match *inventory.csv with *inventory.tab inside a metadata tree
-    (r'(metadata/[A-Z][A-Z0-9x]{1,5}_[0-9x]{4})(|_v[0-9\.]+)/(.*inventory)\.(tab|csv)', 0,
-            [r'\1*\3.tab',
-             r'\1*\3.csv',
-            ]),
 ])
 
 ##########################################################################################
