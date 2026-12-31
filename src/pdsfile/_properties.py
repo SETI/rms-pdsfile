@@ -2668,6 +2668,13 @@ class _PropertiesMixin:
         abspaths = set(abspaths)        # remove duplicates
         abspaths = [p for p in abspaths if p != self.abspath]   # remove self
 
+        # A PDS4 glob like <bundle>_v[0-9]* also matches <bundle>_v1.0_backup.
+        # Only a real sibling version produces the same current path and version
+        # pattern. Check before constructing the objects or caching a spurious rank.
+        if cls.PDS_HOLDINGS == 'pds4-holdings' and self.bundleset:
+            abspaths = [p for p in abspaths if self.bundlename_ and
+                        self.VERSIONS.all(p[len(self.root_):]) == patterns]
+
         pdsfiles = cls.pdsfiles_for_abspaths(abspaths, must_exist=True)
 
         # Fill in the dictionaries
